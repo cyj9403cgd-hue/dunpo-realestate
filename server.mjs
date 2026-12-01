@@ -133,7 +133,7 @@ async function sendTile(res, z, x, y) {
   if (!buf) {
     const key = `${z}/${x}/${y}`;
     if (!tileInflight.has(key)) tileInflight.set(key, (async () => {
-      const r = await fetch(`https://tile.openstreetmap.org/${z}/${x}/${y}.png`, { headers: { 'User-Agent': 'NaejipMentorDunpoDashboard/1.0 (local real-estate briefing; tel 041-545-7771)' } });
+      const r = await fetch(`https://tile.openstreetmap.org/${z}/${x}/${y}.png`, { headers: { 'User-Agent': 'NaejipMentorDunpoDashboard/1.0' } });
       if (!r.ok) throw new Error('tile ' + r.status);
       const b = Buffer.from(await r.arrayBuffer());
       fs.mkdirSync(path.dirname(file), { recursive: true });

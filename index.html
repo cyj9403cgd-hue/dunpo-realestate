@@ -221,7 +221,7 @@ footer b { color: var(--text-2); }
         <div class="sub"><b>ASAN</b> 아산 둔포 전문 공인중개사사무소</div>
       </div>
     </div>
-    <a class="tel" href="tel:0415457771">☎ 041-545-7771</a>
+    <a class="tel" href="tel:01029778542">☎ 010-2977-8542</a>
     <div class="head-title">
       <h1>아산시 둔포면 아파트 시장 브리핑</h1>
       <div class="meta" id="metaLine">국토교통부 실거래가 · 한국부동산원 R-ONE</div>
@@ -352,7 +352,7 @@ footer b { color: var(--text-2); }
   </section>
 
   <footer>
-    <b>내집멘토부동산</b> · Tel. 041-545-7771 · 아산 둔포 전문<br>
+    <b>내집멘토부동산</b> · Tel. 010-2977-8542 · 아산 둔포 전문<br>
     자료: 국토교통부 아파트 매매·전월세 실거래가(공공데이터포털), 한국부동산원 R-ONE 부동산통계(주간 가격지수·미분양·거래현황), 지도 © OpenStreetMap contributors.<br>
     실거래가는 계약일 기준이며 신고기한(30일)으로 최근 4주 자료는 추가될 수 있습니다. 입지·개발계획은 공개 자료 요약으로 브리핑 시 최신 공고를 확인하시기 바랍니다. 거리·시간은 직선거리 기준 추정치입니다.
   </footer>
@@ -511,7 +511,7 @@ function showOffline() {
   const el = $('#offlineNote'); if (el.style.display === 'block') return;
   const b = window.SNAPSHOT?.built;
   el.style.display = 'block';
-  if (IS_HOSTED) { el.innerHTML = `자료 기준 <b>${b ? new Date(b).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' }) : '-'}</b> · 국토교통부 실거래가·한국부동산원 통계를 매일 자동으로 갱신합니다. 매물 상담 <b><a href="tel:0415457771" style="color:inherit">041-545-7771</a></b>`; return; }
+  if (IS_HOSTED) { el.innerHTML = `자료 기준 <b>${b ? new Date(b).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' }) : '-'}</b> · 국토교통부 실거래가·한국부동산원 통계를 매일 자동으로 갱신합니다. 매물 상담 <b><a href="tel:01029778542" style="color:inherit">010-2977-8542</a></b>`; return; }
   el.innerHTML = b ? `저장된 자료로 표시 중입니다 (저장 시각 ${new Date(b).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' })}). 최신 실거래와 일반지도를 보려면 폴더의 <b>start.bat</b>을 실행하세요. (지금은 위성지도로 표시)`
     : '데이터 서버가 실행되지 않았습니다. 폴더의 <b>start.bat</b>을 더블클릭해서 열어 주세요 (http://localhost:8787).';
 }
@@ -702,7 +702,7 @@ function renderDetail() {
   const bn = $('#listingBanner');
   if (lst && lst.key === key) {
     bn.style.display = 'block';
-    bn.innerHTML = `<b>추천매물</b> · ${lst.type} <b style="font-size:16px">${lst.price}</b> · 전용 ${lst.area}㎡ · ${lst.floor || ''} — ${lst.desc || ''} <span style="float:right">문의 <b>041-545-7771</b></span>`;
+    bn.innerHTML = `<b>추천매물</b> · ${lst.type} <b style="font-size:16px">${lst.price}</b> · 전용 ${lst.area}㎡ · ${lst.floor || ''} — ${lst.desc || ''} <span style="float:right">문의 <b>010-2977-8542</b></span>`;
   } else bn.style.display = 'none';
 
   const rails = withD(D.poi.rail), schools = withD(D.poi.school), shops = withD(D.poi.shop), jobs = withD(D.poi.job);
@@ -847,7 +847,7 @@ function renderListings() {
       <div class="ft"><span>전용 ${l.area}㎡ · ${l.floor || ''}</span><span>${ref || ''}</span></div></div>`;
   }).join('') + (IS_HOSTED ? '' : `<div class="listing add" id="addListing"><div style="font-size:32px;line-height:1">＋</div><div>추천매물 추가</div>
     <button class="btn ghost sm" id="resetListings" style="margin-top:8px">샘플로 초기화</button></div>`);
-  if (IS_HOSTED) $('#listingDesc').textContent = '카드를 클릭하면 교통·학군·상권·개발계획 입지분석이 펼쳐집니다. 매물 문의 041-545-7771';
+  if (IS_HOSTED) $('#listingDesc').textContent = '카드를 클릭하면 교통·학군·상권·개발계획 입지분석이 펼쳐집니다. 매물 문의 010-2977-8542';
 }
 
 // ───────── 선택 ─────────
