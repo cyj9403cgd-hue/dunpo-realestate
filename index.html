@@ -206,6 +206,24 @@ dialog h3 { margin: 0 0 12px; }
 .loading.on { display: grid; }
 .spin { width: 38px; height: 38px; border: 4px solid var(--line); border-top-color: var(--brand-2); border-radius: 50%; animation: sp 1s linear infinite; margin: 0 auto 10px; }
 @keyframes sp { to { transform: rotate(360deg); } }
+/* 데이터 현황 */
+.dstat { margin-top: 14px; }
+.dstat-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 1200px) { .dstat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .dstat-grid { grid-template-columns: minmax(0, 1fr); } }
+.dstat-grid > div { background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; min-width: 0; }
+.dstat-grid .k { font-size: 11px; color: var(--muted); }
+.dstat-grid .v { font-size: 14px; font-weight: 700; margin-top: 1px; overflow-wrap: anywhere; }
+.dstat-grid .s { font-size: 11px; color: var(--text-2); margin-top: 1px; }
+.dstat-grid a { color: inherit; }
+.dstat .ok { color: var(--brand-2); }
+.dalert { margin-top: 14px; padding: 10px 14px; border-radius: 10px; font-size: 13px; background: color-mix(in srgb, var(--up) 12%, transparent); border: 1px solid var(--up); }
+.dalert.warn { background: color-mix(in srgb, var(--gold) 18%, transparent); border-color: var(--gold); }
+.dalert b { color: var(--up); }
+.dalert.warn b { color: inherit; }
+.dalert details { margin-top: 6px; }
+.dalert summary { cursor: pointer; color: var(--text-2); }
+.dalert ul { margin: 6px 0 0; padding-left: 18px; color: var(--text-2); }
 footer { margin-top: 28px; color: var(--muted); font-size: 12px; line-height: 1.7; }
 footer b { color: var(--text-2); }
 @media print { .filters { position: static; } .loading, .listing.add, .listing .del { display: none !important; } }
@@ -253,6 +271,11 @@ footer b { color: var(--text-2); }
 
 <div class="wrap">
   <div id="offlineNote" style="display:none;margin-top:14px;padding:10px 14px;border-radius:10px;background:color-mix(in srgb, var(--gold) 20%, transparent);border:1px solid var(--gold);font-size:13px"></div>
+  <div class="dalert" id="dataAlert" style="display:none"></div>
+  <section class="card dstat" id="dataStatus">
+    <h2>데이터 현황 <span class="badge" id="dsBadge"></span></h2>
+    <div class="dstat-grid" id="dsGrid"></div>
+  </section>
   <section class="kpis" id="kpis"></section>
 
   <!-- 3. 리별 아파트 리스트 -->
@@ -404,6 +427,7 @@ const st = {
   selKey: null, selListing: null, zoomSel: false,
   months: {},      // ym → {trade:[], rent:[]}
   reb: {},
+  loadErrors: [],  // 로컬 서버 조회 중 생긴 오류
 };
 
 // ───────── 유틸 ─────────
@@ -489,7 +513,10 @@ async function loadMonths(list) {
         for (const m of chunk) { t[m] = snap[m]?.trade || []; r[m] = snap[m]?.rent || []; }
         showOffline();
       }
-      for (const m of chunk) st.months[m] = { trade: Array.isArray(t[m]) ? t[m] : [], rent: Array.isArray(r[m]) ? r[m] : [] };
+      for (const m of chunk) {
+        for (const [type, src] of [['매매', t], ['전월세', r]]) if (src[m] && !Array.isArray(src[m])) st.loadErrors.push({ target: `실거래 ${type} ${m}`, message: src[m].error || '조회 실패' });
+        st.months[m] = { trade: Array.isArray(t[m]) ? t[m] : [], rent: Array.isArray(r[m]) ? r[m] : [] };
+      }
     }
   } finally { $('#loading').classList.remove('on'); }
 }
@@ -511,7 +538,7 @@ function showOffline() {
   const el = $('#offlineNote'); if (el.style.display === 'block') return;
   const b = window.SNAPSHOT?.built;
   el.style.display = 'block';
-  if (IS_HOSTED) { el.innerHTML = `자료 기준 <b>${b ? new Date(b).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' }) : '-'}</b> · 국토교통부 실거래가·한국부동산원 통계를 매일 자동으로 갱신합니다. 매물 상담 <b><a href="tel:01029778542" style="color:inherit">010-2977-8542</a></b>`; return; }
+  if (IS_HOSTED) { el.innerHTML = `국토교통부 실거래가·한국부동산원 통계를 매일 오전 7시에 자동으로 수집합니다. 수집 결과는 아래 <b>데이터 현황</b>에서 확인하세요. 매물 상담 <b><a href="tel:01029778542" style="color:inherit">010-2977-8542</a></b>`; return; }
   el.innerHTML = b ? `저장된 자료로 표시 중입니다 (저장 시각 ${new Date(b).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' })}). 최신 실거래와 일반지도를 보려면 폴더의 <b>start.bat</b>을 실행하세요. (지금은 위성지도로 표시)`
     : '데이터 서버가 실행되지 않았습니다. 폴더의 <b>start.bat</b>을 더블클릭해서 열어 주세요 (http://localhost:8787).';
 }
@@ -871,6 +898,7 @@ async function refresh() {
   if (!st.selKey) { const first = top10()[0]; if (first) st.selKey = first.key; renderTop10(); }
   renderDetail();
   $('#metaLine').textContent = `국토교통부 실거래가 · 한국부동산원 R-ONE · 조회 ${ymd(st.from)} ~ ${ymd(st.to)} (${st.unit === 'month' ? '월간' : '주간'})`;
+  renderDataStatus();
 }
 function setPreset(p) {
   const to = new Date();
@@ -923,6 +951,59 @@ $('#dlg').addEventListener('close', () => {
   const a = getListings(); a.unshift(l); saveListings(a); renderListings();
 });
 
+// ───────── 렌더: 데이터 현황 ─────────
+const fmtDT = iso => iso ? new Date(iso).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-';
+const fmtD = d => d ? `${+d.slice(0, 4)}년 ${+d.slice(5, 7)}월 ${+d.slice(8, 10)}일` : '-';
+const escH = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function renderDataStatus() {
+  const meta = STATIC ? window.SNAPSHOT?.meta : null;
+  // 실제 자료에서 바로 계산한 기준일 (마지막 계약일)
+  let lastTrade = '', lastRent = '';
+  for (const m of Object.values(st.months)) {
+    for (const r of m.trade) if (!r.cancel && r.d > lastTrade) lastTrade = r.d;
+    for (const r of m.rent) if (r.d > lastRent) lastRent = r.d;
+  }
+  const lastIdx = (st.reb.idxT || []).at(-1), lastUns = (st.reb.unsold || []).at(-1);
+  const nc = meta?.newCounts;
+  const srcs = meta?.sources || [
+    { name: '국토교통부 아파트 매매·전월세 실거래가', via: '공공데이터포털', url: 'https://www.data.go.kr/' },
+    { name: '한국부동산원 R-ONE 부동산통계', via: '가격지수·미분양·거래현황', url: 'https://www.reb.or.kr/r-one/' },
+  ];
+  const tiles = [
+    ['실제 데이터 기준일 (마지막 계약일)', fmtD(lastTrade > lastRent ? lastTrade : lastRent), `매매 ${lastTrade || '-'} · 전월세 ${lastRent || '-'}<br>신고기한(30일) 때문에 최근 거래는 늦게 추가될 수 있습니다`],
+    ['한국부동산원 통계 기준', lastIdx ? `주간지수 ${escH(lastIdx.desc || lastIdx.t)}` : '-', lastUns ? `미분양·거래현황 ${escH(lastUns.desc || lastUns.t)}` : ''],
+    STATIC
+      ? ['마지막 수집 성공', meta ? fmtDT(meta.lastSuccessAt) : (window.SNAPSHOT?.built ? fmtDT(window.SNAPSHOT.built) : '-'), meta ? `최근 수집 시도 ${fmtDT(meta.lastAttemptAt)}` : '수집 상태 기록이 없는 자료입니다']
+      : ['마지막 수집', '실시간 조회 중', '로컬 서버가 공공데이터를 직접 조회합니다'],
+    ['이번 수집 신규 건수', nc ? `${(nc.trade + nc.jeonse + nc.wolse).toLocaleString()}건` : '-', nc ? `매매 ${nc.trade} · 전세 ${nc.jeonse} · 월세 ${nc.wolse}${nc.cancelChanged ? ` · 해제 반영 ${nc.cancelChanged}` : ''}${meta.baselineBuiltAt ? `<br>${fmtDT(meta.baselineBuiltAt)} 자료 대비` : ''}` : (STATIC ? '수집 기록 없음' : '로컬 실시간 조회')],
+    ['데이터 출처', '국토교통부 · 한국부동산원', srcs.map(x => `<a href="${escH(x.url)}" target="_blank" rel="noopener">${escH(x.name)}</a>`).join('<br>')],
+  ];
+  $('#dsGrid').innerHTML = tiles.map(([k, v, sub]) => `<div><div class="k">${k}</div><div class="v">${v}</div>${sub ? `<div class="s">${sub}</div>` : ''}</div>`).join('');
+
+  // 경고: 수집 실패 · 일부 실패 · 오래된 자료 · 로컬 조회 오류
+  const errs = [...(meta?.errors || []), ...st.loadErrors];
+  const warns = meta?.warnings || [];
+  const ageH = meta?.lastSuccessAt ? (Date.now() - Date.parse(meta.lastSuccessAt)) / 36e5 : null;
+  const msgs = [];
+  let level = '';
+  if (STATIC && !meta) { level = 'warn'; msgs.push('이 자료에는 수집 상태 기록이 없어 최신 여부를 확인할 수 없습니다.'); }
+  if (meta?.status === 'failed') { level = 'err'; msgs.push(`<b>최근 자동 수집(${fmtDT(meta.lastAttemptAt)})이 실패했습니다.</b> 화면은 마지막으로 정상 수집된 자료(${fmtDT(meta.lastSuccessAt)})를 그대로 보여 줍니다.`); }
+  else if (meta?.status === 'partial') { level = 'err'; msgs.push(`<b>최근 자동 수집(${fmtDT(meta.lastAttemptAt)})에서 일부 항목이 실패했습니다.</b> 실패한 항목은 이전 정상 자료를 유지했습니다.`); }
+  if (ageH != null && ageH > 48 && meta?.status !== 'failed') { level = level || 'warn'; msgs.push(`마지막 수집 성공 후 ${Math.floor(ageH / 24)}일이 지났습니다.`); }
+  if (!STATIC && st.loadErrors.length) { level = 'err'; msgs.push('<b>일부 실거래 자료를 불러오지 못했습니다.</b> 해당 월은 비어 있을 수 있습니다.'); }
+  if (!msgs.length && warns.length) { level = 'warn'; msgs.push(`수집은 완료됐지만 확인할 점이 ${warns.length}건 있습니다.`); }
+  const group = list => { const g = new Map(); for (const e of list) { const k = e.message; g.set(k, [...(g.get(k) || []), e.target]); } return [...g].map(([m, t]) => `<li>${escH(t.length > 3 ? `${t.slice(0, 3).join(', ')} 외 ${t.length - 3}건` : t.join(', '))}: ${escH(m)}</li>`).join(''); };
+  const el = $('#dataAlert');
+  if (!msgs.length) { el.style.display = 'none'; }
+  else {
+    el.className = 'dalert' + (level === 'warn' ? ' warn' : '');
+    el.style.display = 'block';
+    el.innerHTML = msgs.join(' ') + ((errs.length || warns.length) ? `<details><summary>오류·경고 내용 보기 (${errs.length + warns.length}건)</summary><ul>${group(errs)}${group(warns)}</ul></details>` : '');
+  }
+  const badge = !STATIC ? '로컬 실시간' : !meta ? '상태 기록 없음' : { ok: '<span class="ok">● 정상 수집</span>', partial: '● 일부 실패', failed: '● 수집 실패', local: '로컬 저장본' }[meta.status] || meta.status;
+  $('#dsBadge').innerHTML = badge;
+}
+
 // ───────── 시작 ─────────
 (async function init() {
   // 파일로 열었는데 start.bat 서버가 켜져 있으면 서버 주소로 이동
@@ -933,7 +1014,7 @@ $('#dlg').addEventListener('close', () => {
   initMap(); initLocMap();
   setPreset('12m');
   await Promise.all([loadReb(), refresh()]);
-  drawReb(); renderKpis();
+  drawReb(); renderKpis(); renderDataStatus();
 })();
 </script>
 </body>
