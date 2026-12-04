@@ -258,7 +258,22 @@ async function runBuild() {
   const oldYm = (() => { const d = new Date(now.getFullYear(), now.getMonth() - 3, 1); return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}`; })();
 
   const snap = { built: startedAt, months: {}, reb: {} };
-  let freshCount = 0, rtmsFresh = 0, preserved = 0;
+  let freshCount = 0, rtmsFresh = 0, preserved = 0, rtmsAuthFail = false, rebAuthFail = false;
+  // 인증키 형식 점검 (키 원문은 출력하지 않고 길이·문자 종류만 표시)
+  const shape = (raw, k) => {
+    if (!k) return '없음';
+    const f = [`${k.length}자`];
+    if (raw !== k) f.push('앞뒤 공백·줄바꿈 있었음(제거함)');
+    if (/^[0-9a-f]{64}$/i.test(k)) f.push('16진수 64자 형식');
+    else if (/%[0-9A-Fa-f]{2}/.test(k)) f.push('URL 인코딩된(Encoding) 형식');
+    else if (/^[A-Za-z0-9+/=]+$/.test(k)) f.push('영문·숫자·+/= 형식');
+    if (/["'`]/.test(k)) f.push('⚠ 따옴표 포함');
+    if (/\s/.test(k)) f.push('⚠ 중간에 공백 포함');
+    if (/^[A-Z_]+\s*[=:]/.test(k)) f.push('⚠ "이름=값" 형태로 입력된 것으로 보임');
+    if (/[^\x21-\x7e]/.test(k)) f.push('⚠ 영문 외 문자 포함');
+    return f.join(', ');
+  };
+  console.log(`인증키 형식: DATA_GO_KEY ${shape(process.env.DATA_GO_KEY || LOCAL_CFG.DATA_GO_KEY || '', DATA_GO_KEY)} / REB_KEY ${shape(process.env.REB_KEY || LOCAL_CFG.REB_KEY || '', REB_KEY)}`);
   if (!DATA_GO_KEY) err('공공데이터포털', 'DATA_GO_KEY 인증키가 설정되지 않았습니다');
   if (!REB_KEY) err('한국부동산원', 'REB_KEY 인증키가 설정되지 않았습니다');
 
@@ -268,9 +283,9 @@ async function runBuild() {
     for (const t of Object.keys(SVC)) {
       const prev = base.months?.[m]?.[t];
       let rows = null;
-      if (DATA_GO_KEY) {
+      if (DATA_GO_KEY && !rtmsAuthFail) {
         try { rows = await fetchRtms(t, m, { fresh: true }); freshCount++; rtmsFresh++; }
-        catch (e) { err(`실거래 ${typeName[t]} ${m}`, e.message); }
+        catch (e) { err(`실거래 ${typeName[t]} ${m}`, e.message); if (/SERVICE_KEY|인증/.test(e.message)) rtmsAuthFail = true; }
       }
       // 과거 월 자료가 갑자기 절반 이하로 줄면 API 이상으로 보고 기준본 유지
       if (rows && prev?.length >= 10 && m <= oldYm && rows.length < prev.length * 0.5) {
@@ -282,17 +297,21 @@ async function runBuild() {
     }
   }
 
+  if (rtmsAuthFail) err('공공데이터포털', '인증 오류로 나머지 실거래 조회를 중단하고 이전 자료를 유지했습니다. Secrets 의 DATA_GO_KEY 값을 확인하세요');
+
   // 3) 한국부동산원
   for (const s of REB_SERIES) {
     const k = s.join('_');
     let rows = null;
-    if (REB_KEY) {
+    if (REB_KEY && !rebAuthFail) {
       try { rows = await fetchReb(...s, { fresh: true }); freshCount++; }
-      catch (e) { err(`부동산원 ${REB_NAMES[k] || k}`, e.message); }
+      catch (e) { err(`부동산원 ${REB_NAMES[k] || k}`, e.message); if (/ERROR-290|인증키/.test(e.message)) rebAuthFail = true; }
     }
     if (rows) snap.reb[k] = rows;
     else if (base.reb?.[k]) { snap.reb[k] = base.reb[k]; preserved++; }
   }
+
+  if (rebAuthFail) err('한국부동산원', '인증 오류로 나머지 통계 조회를 중단하고 이전 자료를 유지했습니다. Secrets 의 REB_KEY 값을 확인하세요');
 
   // 4) 원본 대조 검증: 몇 개 월을 다른 페이지 크기로 API에서 다시 받아 스냅샷과 한 건씩 비교
   const verify = [];
