@@ -1,0 +1,37 @@
+# 배포 없이 인증키·수집·원본 대조만 점검 (작업 브랜치 push 또는 수동 실행)
+name: 데이터 점검 (배포 안 함)
+
+on:
+  push:
+    branches: ['fix/**', 'dev/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 현재 배포본 받기
+        run: |
+          mkdir -p backup
+          curl -fsSL --retry 3 "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/snapshot.js?t=$(date +%s)" -o backup/snapshot.js || rm -f backup/snapshot.js
+      - name: 수집·검증
+        env:
+          DATA_GO_KEY: ${{ secrets.DATA_GO_KEY }}
+          REB_KEY: ${{ secrets.REB_KEY }}
+        run: node server.mjs --build --baseline backup/snapshot.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: check-${{ github.run_number }}
+          path: |
+            snapshot.js
+            status.json
+          retention-days: 14
+          if-no-files-found: warn

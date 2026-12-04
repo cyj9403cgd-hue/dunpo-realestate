@@ -8,3 +8,6 @@ tile-cache/
 
 # 로컬 도구 설정
 .claude/
+
+# 빌드 결과 (배포 시 생성)
+status.json
